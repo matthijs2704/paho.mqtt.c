@@ -37,6 +37,11 @@ if(PAHO_BUILD_SHARED)
       )
     endforeach()
 
+    if(PAHO_WITH_SSL_PKCS11)
+      set_target_properties(paho_cs_pub paho_cs_sub PROPERTIES
+        COMPILE_DEFINITIONS "OPENSSL=1;PKCS11_HSM=1;PAHO_MQTT_IMPORTS=1")
+    endif()
+
     target_link_libraries(paho_c_pub paho-mqtt3as)
     target_link_libraries(paho_c_sub paho-mqtt3as)
 
