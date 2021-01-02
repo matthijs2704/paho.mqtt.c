@@ -239,6 +239,9 @@ if(PAHO_WITH_SSL OR PAHO_WITH_LIBRESSL)
     set(SSL_LIBRARY_NAME OpenSSL)
     set(SSL_INCLUDE_DIR ${OPENSSL_INCLUDE_DIR})
     set(SSL_ROOT_DIR ${OPENSSL_ROOT_DIR})
+    if(PAHO_WITH_SSL_PKCS11)
+      find_package(libp11 REQUIRED)
+    endif()
   endif()
   message(STATUS "Using ${SSL_LIBRARY_NAME} with headers at ${SSL_INCLUDE_DIR}")
 
@@ -247,10 +250,17 @@ if(PAHO_WITH_SSL OR PAHO_WITH_LIBRESSL)
     ## Note: SSL libraries must be recompiled due to ifdefs
     add_library(common_ssl_obj OBJECT ${common_src})
     target_include_directories(common_ssl_obj PUBLIC ${SSL_INCLUDE_DIR})
+    if(PAHO_WITH_SSL_PKCS11)
+      target_include_directories(common_ssl_obj PUBLIC ${LIBP11_INCLUDE_DIR})
+    endif()
 
     set_property(TARGET common_ssl_obj PROPERTY POSITION_INDEPENDENT_CODE ON)
-    target_compile_definitions(common_ssl_obj PRIVATE OPENSSL=1 PAHO_MQTT_EXPORTS=1)
-    
+    if(PAHO_WITH_SSL_PKCS11)
+      target_compile_definitions(common_ssl_obj PRIVATE OPENSSL=1 PKCS11_HSM=1 PAHO_MQTT_EXPORTS=1)
+    else()
+      target_compile_definitions(common_ssl_obj PRIVATE OPENSSL=1 PAHO_MQTT_EXPORTS=1)
+    endif()
+
     add_library(paho-mqtt3cs SHARED
       $<TARGET_OBJECTS:common_ssl_obj>
       MQTTClient.c
@@ -266,11 +276,19 @@ if(PAHO_WITH_SSL OR PAHO_WITH_LIBRESSL)
     add_library(eclipse-paho-mqtt-c::paho-mqtt3cs ALIAS paho-mqtt3cs)
     add_library(eclipse-paho-mqtt-c::paho-mqtt3as ALIAS paho-mqtt3as)
 
-    set_target_properties(paho-mqtt3cs paho-mqtt3as PROPERTIES
-      VERSION ${PROJECT_VERSION}
-      SOVERSION ${PROJECT_VERSION_MAJOR}
-      COMPILE_DEFINITIONS "OPENSSL=1;PAHO_MQTT_EXPORTS=1"
-    )
+    if(PAHO_WITH_SSL_PKCS11)
+      set_target_properties(paho-mqtt3cs paho-mqtt3as PROPERTIES
+        VERSION ${PROJECT_VERSION}
+        SOVERSION ${PROJECT_VERSION_MAJOR}
+        COMPILE_DEFINITIONS "OPENSSL=1;PKCS11_HSM=1;PAHO_MQTT_EXPORTS=1"
+      )
+    else()
+      set_target_properties(paho-mqtt3cs paho-mqtt3as PROPERTIES
+        VERSION ${PROJECT_VERSION}
+        SOVERSION ${PROJECT_VERSION_MAJOR}
+        COMPILE_DEFINITIONS "OPENSSL=1;PAHO_MQTT_EXPORTS=1"
+      )
+    endif()
 
     if(${CMAKE_SYSTEM_NAME} STREQUAL "Darwin")
       set(MQTTCLIENT_ENTRY_POINT _MQTTClient_init)
@@ -298,7 +316,7 @@ if(PAHO_WITH_SSL OR PAHO_WITH_LIBRESSL)
       )
       target_link_libraries(${TARGET}
         PUBLIC
-          ${SSL_LIBRARY_NAME}::SSL ${SSL_LIBRARY_NAME}::Crypto ${LIBS_SYSTEM}
+          ${SSL_LIBRARY_NAME}::SSL ${SSL_LIBRARY_NAME}::Crypto ${LIBP11_LIBRARIES} ${LIBS_SYSTEM}
       )
     endforeach()
 
@@ -315,10 +333,17 @@ if(PAHO_WITH_SSL OR PAHO_WITH_LIBRESSL)
     ## Note: SSL libraries must be recompiled due ifdefs
     add_library(common_ssl_obj_static OBJECT ${common_src})
     target_include_directories(common_ssl_obj_static PUBLIC ${SSL_INCLUDE_DIR})
+    if(PAHO_WITH_SSL_PKCS11)
+      target_include_directories(common_ssl_obj_static PUBLIC ${LIBP11_INCLUDE_DIR})
+    endif()
 
     set_property(TARGET common_ssl_obj_static PROPERTY POSITION_INDEPENDENT_CODE ON)
-    target_compile_definitions(common_ssl_obj_static PRIVATE OPENSSL=1 PAHO_MQTT_STATIC=1)
-    
+    if(PAHO_WITH_SSL_PKCS11)
+      target_compile_definitions(common_ssl_obj_static PRIVATE OPENSSL=1 PKCS11_HSM=1 PAHO_MQTT_STATIC=1)
+    else()
+      target_compile_definitions(common_ssl_obj_static PRIVATE OPENSSL=1 PAHO_MQTT_STATIC=1)
+    endif()
+
     add_library(paho-mqtt3cs-static STATIC
       $<TARGET_OBJECTS:common_ssl_obj_static>
       MQTTClient.c
@@ -334,11 +359,19 @@ if(PAHO_WITH_SSL OR PAHO_WITH_LIBRESSL)
     add_library(eclipse-paho-mqtt-c::paho-mqtt3cs-static ALIAS paho-mqtt3cs-static)
     add_library(eclipse-paho-mqtt-c::paho-mqtt3as-static ALIAS paho-mqtt3as-static)
 
-    set_target_properties(paho-mqtt3cs-static paho-mqtt3as-static PROPERTIES
-      VERSION ${PROJECT_VERSION}
-      SOVERSION ${PROJECT_VERSION_MAJOR}
-      COMPILE_DEFINITIONS "OPENSSL=1;PAHO_MQTT_STATIC=1"
-    )
+    if(PAHO_WITH_SSL_PKCS11)
+      set_target_properties(paho-mqtt3cs-static paho-mqtt3as-static PROPERTIES
+        VERSION ${PROJECT_VERSION}
+        SOVERSION ${PROJECT_VERSION_MAJOR}
+        COMPILE_DEFINITIONS "OPENSSL=1;PKCS11_HSM=1;PAHO_MQTT_STATIC=1"
+      )
+    else()
+      set_target_properties(paho-mqtt3cs-static paho-mqtt3as-static PROPERTIES
+        VERSION ${PROJECT_VERSION}
+        SOVERSION ${PROJECT_VERSION_MAJOR}
+        COMPILE_DEFINITIONS "OPENSSL=1;PAHO_MQTT_STATIC=1"
+      )
+    endif()
 
     if(NOT WIN32)
       set_target_properties(paho-mqtt3cs-static PROPERTIES OUTPUT_NAME paho-mqtt3cs)
@@ -386,7 +419,7 @@ if(PAHO_WITH_SSL OR PAHO_WITH_LIBRESSL)
       )
       target_link_libraries(${TARGET}
         PUBLIC
-          ${SSL_LIBRARY_NAME}::SSL ${SSL_LIBRARY_NAME}::Crypto ${LIBS_SYSTEM}
+          ${SSL_LIBRARY_NAME}::SSL ${SSL_LIBRARY_NAME}::Crypto ${LIBP11_LIBRARIES} ${LIBS_SYSTEM}
       )
     endforeach()
   endif()
